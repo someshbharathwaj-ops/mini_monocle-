@@ -10,6 +10,13 @@ __pycache__/
 *$py.class
 .Python
 
+# Node.js dependencies
+node_modules/
+
+# Runtime process & log state
+.pids/
+logs/
+
 # Packaging & build artifacts
 build/
 dist/
