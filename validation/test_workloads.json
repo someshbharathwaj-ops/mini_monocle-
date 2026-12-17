@@ -1,0 +1,49 @@
+{
+  "schema_version": "1.0",
+  "workloads": [
+    {
+      "name": "normal",
+      "command": "python scripts/workload/generator.py --scenario normal",
+      "exercises_edges": [
+        "api-gateway->auth-service",
+        "api-gateway->order-service",
+        "order-service->auth-service",
+        "order-service->product-service",
+        "order-service->inventory-service",
+        "order-service->payment-service",
+        "order-service->recommendation-service",
+        "order-service->rabbitmq",
+        "order-service->kafka"
+      ],
+      "dormant_edges_activated": false
+    },
+    {
+      "name": "cache-mix",
+      "command": "python scripts/workload/generator.py --scenario cache-mix",
+      "exercises_edges": ["recommendation-service->redis"],
+      "expected_observations": ["cache_miss_then_cache_hit"]
+    },
+    {
+      "name": "bursty",
+      "command": "python scripts/workload/generator.py --scenario bursty",
+      "exercises_edges": ["api-gateway->recommendation-service"],
+      "expected_observations": ["nginx_429_rate_limiting"]
+    },
+    {
+      "name": "db-heavy",
+      "command": "python scripts/workload/generator.py --scenario db-heavy",
+      "exercises_edges": ["product-service->mongodb", "payment-service->postgres"],
+      "expected_observations": ["mongodb_upserts", "postgres_idempotency_replay"]
+    },
+    {
+      "name": "dormant",
+      "command": "python scripts/workload/generator.py --scenario dormant",
+      "exercises_edges": [
+        "payment-service->external-mock-api",
+        "notification-service->external-mock-api",
+        "background-worker->external-mock-api"
+      ],
+      "dormant_edges_activated": true
+    }
+  ]
+}

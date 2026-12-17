@@ -1,0 +1,70 @@
+{
+  "schema_version": "1.0",
+  "isolation_notice": "Ground truth only; never mount inside discovery agents or expose via application endpoints.",
+  "profiles": {
+    "minimal": {
+      "datastores": ["postgres", "redis"],
+      "brokers": [],
+      "proxies": ["api-gateway"],
+      "networks": ["edge_net", "app_net", "data_net"],
+      "volumes": ["pg_minimal_data", "redis_minimal_data"]
+    },
+    "full": {
+      "datastores": ["postgres", "mongodb", "redis"],
+      "brokers": ["rabbitmq", "kafka"],
+      "proxies": ["api-gateway"],
+      "networks": ["edge_net", "app_net", "data_net"],
+      "internal_only_networks": ["data_net"],
+      "volumes": ["pg_data", "mongo_data", "redis_data", "rabbitmq_data", "kafka_data"]
+    }
+  },
+  "components": [
+    {
+      "name": "postgres",
+      "category": "relational_database",
+      "technology": "PostgreSQL",
+      "version": "16",
+      "port": 5432,
+      "internal_only_in_compose_full": true,
+      "volume": "pg_data"
+    },
+    {
+      "name": "mongodb",
+      "category": "document_database",
+      "technology": "MongoDB",
+      "version": "7",
+      "port": 27017,
+      "internal_only_in_compose_full": true,
+      "volume": "mongo_data"
+    },
+    {
+      "name": "redis",
+      "category": "in_memory_cache",
+      "technology": "Redis",
+      "version": "7",
+      "port": 6379,
+      "internal_only_in_compose_full": true,
+      "volume": "redis_data"
+    },
+    {
+      "name": "rabbitmq",
+      "category": "message_broker",
+      "technology": "RabbitMQ",
+      "version": "3.13",
+      "ports": [5672, 15672],
+      "internal_only_in_compose_full": true,
+      "volume": "rabbitmq_data"
+    },
+    {
+      "name": "kafka",
+      "category": "event_streaming_broker",
+      "technology": "Apache Kafka (KRaft)",
+      "version": "3.8.1",
+      "ports": [9092, 9093],
+      "kraft_mode": true,
+      "zookeeper_used": false,
+      "internal_only_in_compose_full": true,
+      "volume": "kafka_data"
+    }
+  ]
+}

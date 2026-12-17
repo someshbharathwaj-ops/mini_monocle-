@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0",
+  "configured_dependencies": [
+    { "from": "api-gateway", "to": "order-service", "type": "direct", "critical": true },
+    { "from": "api-gateway", "to": "auth-service", "type": "direct", "critical": false },
+    { "from": "api-gateway", "to": "product-service", "type": "direct", "critical": false },
+    { "from": "api-gateway", "to": "payment-service", "type": "direct", "critical": false },
+    { "from": "api-gateway", "to": "recommendation-service", "type": "direct", "critical": false },
+    { "from": "order-service", "to": "auth-service", "type": "direct_conditional", "critical": false },
+    { "from": "order-service", "to": "product-service", "type": "direct", "critical": true },
+    { "from": "order-service", "to": "inventory-service", "type": "direct", "critical": true },
+    { "from": "order-service", "to": "payment-service", "type": "direct", "critical": true },
+    { "from": "order-service", "to": "recommendation-service", "type": "direct", "critical": false },
+    { "from": "order-service", "to": "rabbitmq", "type": "async_direct", "critical": false },
+    { "from": "order-service", "to": "kafka", "type": "async_direct", "critical": false },
+    { "from": "order-service", "to": "notification-service", "type": "indirect_via_rabbitmq", "critical": false },
+    { "from": "order-service", "to": "analytics-service", "type": "indirect_via_kafka", "critical": false },
+    { "from": "payment-service", "to": "postgres", "type": "direct_datastore", "critical": true },
+    { "from": "product-service", "to": "mongodb", "type": "direct_datastore", "critical": true },
+    { "from": "recommendation-service", "to": "redis", "type": "direct_cache", "critical": false },
+    { "from": "notification-service", "to": "rabbitmq", "type": "async_consumer", "critical": true },
+    { "from": "analytics-service", "to": "kafka", "type": "async_consumer", "critical": true },
+    { "from": "background-worker", "to": "order-service", "type": "scheduled", "critical": false },
+    { "from": "background-worker", "to": "payment-service", "type": "scheduled", "critical": false },
+    { "from": "background-worker", "to": "recommendation-service", "type": "scheduled", "critical": false },
+    { "from": "background-worker", "to": "redis", "type": "scheduled", "critical": false },
+    { "from": "payment-service", "to": "external-mock-api", "type": "dormant_external", "critical": false },
+    { "from": "notification-service", "to": "external-mock-api", "type": "dormant_external", "critical": false },
+    { "from": "background-worker", "to": "external-mock-api", "type": "dormant_external", "critical": false }
+  ],
+  "observed_by_workload": {
+    "idle_background_only": [
+      "background-worker->order-service",
+      "background-worker->payment-service",
+      "background-worker->recommendation-service",
+      "background-worker->redis"
+    ],
+    "normal_order_with_auth": [
+      "api-gateway->auth-service",
+      "api-gateway->order-service",
+      "order-service->auth-service",
+      "order-service->product-service",
+      "product-service->mongodb",
+      "order-service->inventory-service",
+      "order-service->payment-service",
+      "payment-service->postgres",
+      "order-service->recommendation-service",
+      "recommendation-service->redis",
+      "order-service->rabbitmq",
+      "notification-service->rabbitmq",
+      "order-service->kafka",
+      "analytics-service->kafka"
+    ],
+    "dormant_high_value_and_audit": [
+      "payment-service->external-mock-api",
+      "notification-service->external-mock-api",
+      "background-worker->external-mock-api"
+    ]
+  }
+}

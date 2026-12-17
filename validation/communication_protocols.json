@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "protocols": [
+    { "source": "external_client", "target": "api-gateway", "protocol": "HTTP/REST", "mechanism": "reverse_proxy_ingress" },
+    { "source": "api-gateway", "target": "order-service", "protocol": "HTTP/REST", "mechanism": "nginx_reverse_proxy_dns" },
+    { "source": "api-gateway", "target": "auth-service", "protocol": "HTTP/REST", "mechanism": "nginx_reverse_proxy_dns" },
+    { "source": "api-gateway", "target": "product-service", "protocol": "HTTP/REST", "mechanism": "nginx_reverse_proxy_dns" },
+    { "source": "api-gateway", "target": "payment-service", "protocol": "HTTP/REST", "mechanism": "nginx_reverse_proxy_dns" },
+    { "source": "api-gateway", "target": "recommendation-service", "protocol": "HTTP/REST", "mechanism": "nginx_reverse_proxy_dns" },
+    { "source": "order-service", "target": "auth-service", "protocol": "HTTP/REST+JWT", "mechanism": "synchronous_token_verify" },
+    { "source": "order-service", "target": "product-service", "protocol": "HTTP/REST", "mechanism": "synchronous_catalog_lookup" },
+    { "source": "order-service", "target": "inventory-service", "protocol": "gRPC", "mechanism": "http2_protobuf_rpc" },
+    { "source": "order-service", "target": "payment-service", "protocol": "HTTP/REST", "mechanism": "synchronous_idempotent_charge" },
+    { "source": "order-service", "target": "recommendation-service", "protocol": "HTTP/REST", "mechanism": "synchronous_with_fallback" },
+    { "source": "order-service", "target": "rabbitmq", "protocol": "AMQP", "mechanism": "async_topic_publish" },
+    { "source": "notification-service", "target": "rabbitmq", "protocol": "AMQP", "mechanism": "async_queue_consumer_ack_dlq" },
+    { "source": "order-service", "target": "kafka", "protocol": "Kafka", "mechanism": "async_event_stream_producer" },
+    { "source": "analytics-service", "target": "kafka", "protocol": "Kafka", "mechanism": "async_consumer_group" },
+    { "source": "payment-service", "target": "postgres", "protocol": "PostgreSQL/TCP", "mechanism": "connection_pool" },
+    { "source": "product-service", "target": "mongodb", "protocol": "MongoDB/TCP", "mechanism": "wire_protocol_pool" },
+    { "source": "recommendation-service", "target": "redis", "protocol": "RESP/TCP", "mechanism": "cache_read_through" },
+    { "source": "background-worker", "target": "redis", "protocol": "RESP/TCP", "mechanism": "scheduled_heartbeat" },
+    { "source": "background-worker", "target": "order-service", "protocol": "HTTP/REST", "mechanism": "scheduled_health_poll" },
+    { "source": "background-worker", "target": "payment-service", "protocol": "HTTP/REST", "mechanism": "scheduled_health_poll" },
+    { "source": "background-worker", "target": "recommendation-service", "protocol": "HTTP/REST", "mechanism": "scheduled_cache_warm" },
+    { "source": "payment-service", "target": "external-mock-api", "protocol": "HTTP/REST", "mechanism": "dormant_fraud_api" },
+    { "source": "notification-service", "target": "external-mock-api", "protocol": "HTTP/REST", "mechanism": "dormant_webhook_api" },
+    { "source": "background-worker", "target": "external-mock-api", "protocol": "HTTP/REST", "mechanism": "dormant_audit_api" }
+  ]
+}

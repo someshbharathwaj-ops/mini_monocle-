@@ -1,0 +1,125 @@
+{
+  "schema_version": "1.0",
+  "services": [
+    {
+      "name": "api-gateway",
+      "role": "reverse_proxy",
+      "runtime": "nginx",
+      "ports": [8080],
+      "exposed_externally": true,
+      "health_endpoint": "/health",
+      "profiles": ["minimal", "full"],
+      "replicas_full": 1
+    },
+    {
+      "name": "order-service",
+      "role": "orchestrator_api",
+      "runtime": "python",
+      "framework": "fastapi",
+      "ports": [8000],
+      "exposed_externally": true,
+      "health_endpoint": "/health",
+      "profiles": ["minimal", "full"],
+      "replicas_full": 1
+    },
+    {
+      "name": "payment-service",
+      "role": "domain_api",
+      "runtime": "python",
+      "framework": "fastapi",
+      "ports": [8001],
+      "exposed_externally": false,
+      "health_endpoint": "/health",
+      "profiles": ["minimal", "full"],
+      "replicas_full": 1
+    },
+    {
+      "name": "recommendation-service",
+      "role": "domain_api",
+      "runtime": "python",
+      "framework": "fastapi",
+      "ports": [8002],
+      "exposed_externally": false,
+      "health_endpoint": "/health",
+      "profiles": ["minimal", "full"],
+      "replicas_full": 2
+    },
+    {
+      "name": "inventory-service",
+      "role": "grpc_domain_service",
+      "runtime": "go",
+      "framework": "grpc-go",
+      "ports": [50051, 8003],
+      "exposed_externally": false,
+      "health_endpoint": "/health",
+      "profiles": ["full"],
+      "replicas_full": 1
+    },
+    {
+      "name": "auth-service",
+      "role": "identity_jwt_api",
+      "runtime": "nodejs",
+      "framework": "express",
+      "ports": [8004],
+      "exposed_externally": false,
+      "health_endpoint": "/health",
+      "profiles": ["minimal", "full"],
+      "replicas_full": 1
+    },
+    {
+      "name": "product-service",
+      "role": "catalog_api",
+      "runtime": "nodejs",
+      "framework": "express",
+      "ports": [8005],
+      "exposed_externally": false,
+      "health_endpoint": "/health",
+      "profiles": ["full"],
+      "replicas_full": 2
+    },
+    {
+      "name": "notification-service",
+      "role": "async_consumer",
+      "runtime": "python",
+      "framework": "pika+fastapi",
+      "ports": [8006],
+      "exposed_externally": false,
+      "health_endpoint": "/health",
+      "profiles": ["full"],
+      "replicas_full": 1
+    },
+    {
+      "name": "analytics-service",
+      "role": "stream_consumer",
+      "runtime": "python",
+      "framework": "kafka-python+fastapi",
+      "ports": [8007],
+      "exposed_externally": false,
+      "health_endpoint": "/health",
+      "profiles": ["full"],
+      "replicas_full": 1
+    },
+    {
+      "name": "background-worker",
+      "role": "scheduled_worker",
+      "runtime": "python",
+      "framework": "asyncio+fastapi",
+      "ports": [8008],
+      "exposed_externally": false,
+      "health_endpoint": "/health",
+      "profiles": ["full"],
+      "replicas_full": 1
+    },
+    {
+      "name": "external-mock-api",
+      "role": "simulated_external_third_party",
+      "runtime": "python",
+      "framework": "fastapi",
+      "ports": [8099],
+      "exposed_externally": false,
+      "health_endpoint": "/health",
+      "profiles": ["full"],
+      "replicas_full": 1
+    }
+  ]
+}

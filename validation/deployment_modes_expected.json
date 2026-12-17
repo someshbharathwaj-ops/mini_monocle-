@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "deployment_modes": {
+    "mode_a_native_mixed": {
+      "execution_model": "Application services run as native OS processes; databases and brokers run in Docker containers.",
+      "expected_native_processes": ["order-service", "payment-service", "recommendation-service", "auth-service", "product-service", "inventory-service", "notification-service", "analytics-service", "background-worker", "external-mock-api"],
+      "expected_containers": ["postgres", "mongodb", "redis", "rabbitmq", "kafka"],
+      "api_gateway_present": false
+    },
+    "mode_b_compose_minimal": {
+      "execution_model": "All services and datastores run in Docker Compose containers.",
+      "expected_containers": ["api-gateway", "order-service", "payment-service", "recommendation-service", "auth-service", "postgres", "redis"],
+      "networks": ["edge_net", "app_net", "data_net"],
+      "replicated_services": {}
+    },
+    "mode_b_compose_full": {
+      "execution_model": "Complete stack in Docker Compose with internal data network and replicated services.",
+      "expected_services": ["api-gateway", "order-service", "payment-service", "recommendation-service", "inventory-service", "auth-service", "product-service", "notification-service", "analytics-service", "background-worker", "external-mock-api", "postgres", "mongodb", "redis", "rabbitmq", "kafka"],
+      "networks": ["edge_net", "app_net", "data_net"],
+      "replicated_services": {
+        "recommendation-service": 2,
+        "product-service": 2
+      }
+    },
+    "mode_c_kubernetes": {
+      "execution_model": "Kind/Minikube multi-namespace Kubernetes deployment.",
+      "namespaces": ["minimonocle-edge", "minimonocle-apps", "minimonocle-data", "minimonocle-observability"],
+      "statefulsets": ["postgres", "mongodb", "redis", "rabbitmq", "kafka"],
+      "network_policies": ["restrict-data-ingress", "allow-edge-and-apps"]
+    }
+  }
+}

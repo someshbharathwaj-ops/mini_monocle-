@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "runtimes": {
+    "python-3.12": ["order-service", "payment-service", "recommendation-service", "notification-service", "analytics-service", "background-worker", "external-mock-api"],
+    "go-1.22": ["inventory-service"],
+    "nodejs-22": ["auth-service", "product-service"],
+    "nginx-1.27": ["api-gateway"]
+  },
+  "frameworks_and_libraries": {
+    "fastapi": ["order-service", "payment-service", "recommendation-service", "notification-service", "analytics-service", "background-worker", "external-mock-api"],
+    "express": ["auth-service", "product-service"],
+    "grpc-go": ["inventory-service"],
+    "grpcio": ["order-service"],
+    "psycopg-pool": ["payment-service"],
+    "redis-py": ["recommendation-service", "background-worker"],
+    "pika": ["order-service", "notification-service"],
+    "kafka-python-ng": ["order-service", "analytics-service"],
+    "mongodb-driver": ["product-service"],
+    "jsonwebtoken": ["auth-service"]
+  },
+  "datastores_and_brokers": {
+    "postgresql": "postgres",
+    "mongodb": "mongodb",
+    "redis": "redis",
+    "rabbitmq": "rabbitmq",
+    "kafka-kraft": "kafka"
+  }
+}

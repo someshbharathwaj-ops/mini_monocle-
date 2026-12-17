@@ -1,0 +1,49 @@
+{
+  "schema_version": "1.0",
+  "lifecycle_events": [
+    {
+      "action": "start-service",
+      "target": "external-mock-api",
+      "expected_change": "New running workload/container listening on port 8099"
+    },
+    {
+      "action": "stop-service",
+      "target": "analytics-service",
+      "expected_change": "Workload stops; port 8007 closed; Kafka consumer group member leaves"
+    },
+    {
+      "action": "restart-container",
+      "target": "payment-service",
+      "expected_change": "Container/process uptime resets and PID/container ID updates"
+    },
+    {
+      "action": "scale-service",
+      "target": "product-service",
+      "replicas": 3,
+      "expected_change": "Product service replica count increases from 2 to 3"
+    },
+    {
+      "action": "introduce-database",
+      "target": "minimonocle-redis-secondary",
+      "port": 6380,
+      "expected_change": "New Redis container listening on port 6380 appears in runtime inventory"
+    },
+    {
+      "action": "replace-instance",
+      "target": "recommendation-service",
+      "expected_change": "Existing instance replaced with new container ID / PID"
+    },
+    {
+      "action": "change-endpoint",
+      "target": "recommendation-service",
+      "new_port": 8012,
+      "expected_change": "Listening port shifts from 8002 to 8012"
+    },
+    {
+      "action": "add-worker",
+      "target": "background-worker-2",
+      "port": 8018,
+      "expected_change": "Second background worker instance active and polling services/Redis"
+    }
+  ]
+}
