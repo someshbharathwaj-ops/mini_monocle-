@@ -1,0 +1,23 @@
+# Optional integration template overrides for Mini-Datadog.
+# Copy to configs/integrations.yaml to customize intervals, TLS, or secret env references.
+discovery_mode: snapshot
+discovery_interval: 15s
+collection_interval: 10s
+
+integrations:
+  postgresql:
+    collection_interval: 10s
+    # password_env: SOFY_POSTGRES_PASSWORD
+    tls:
+      insecure: true
+  mongodb:
+    collection_interval: 10s
+    tls:
+      insecure: true
+  rabbitmq:
+    collection_interval: 10s
+  kafka:
+    collection_interval: 10s
+    protocol_version: "3.8.0"
+  redis:
+    collection_interval: 10s

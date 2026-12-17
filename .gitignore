@@ -2,6 +2,8 @@
 .venv/
 .cache/
 .deps/
+__pycache__/
+*.py[cod]
 
 # Go build & test artifacts
 mini-datadog
@@ -36,6 +38,7 @@ credentials.*
 
 # Runtime-generated OTel configs & telemetry output
 output/telemetry.json
+output/discovery-report.json
 configs/otel-config.yaml
 
 # IDE & OS files
