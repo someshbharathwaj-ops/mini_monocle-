@@ -1,54 +1,44 @@
 package main
 
 import (
+	"context"
+	"flag"
 	"fmt"
-
-	"mini-datadog/detector"
-	"mini-datadog/output"
-	"mini-datadog/resolver"
-	"mini-datadog/technology"
-	"mini-datadog/workload"
+	"mini-datadog/scheduler"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 )
 
 func main() {
-
-	fmt.Println("===== MINI-DATADOG =====")
-
-	osInfo := detector.DetectOS()
-
-	fmt.Println("Agent OS:", osInfo.OS)
-
-	dockerInfo := detector.DetectDocker()
-
-	if !dockerInfo.Accessible {
-		fmt.Println("Docker is not accessible")
-		return
+	defaultMode := os.Getenv("SOFY_DISCOVERY_MODE")
+	if defaultMode == "" {
+		defaultMode = "snapshot"
 	}
 
-	containers := detector.DetectContainer()
+	modeFlag := flag.String("mode", defaultMode, "Discovery mode: snapshot | periodic | continuous")
+	discoveryInterval := flag.Duration("discovery-interval", 15*time.Second, "Rediscovery interval for periodic/continuous modes")
+	collectionInterval := flag.String("collection-interval", "10s", "OTel receiver collection_interval")
+	collectWait := flag.Duration("collect-wait", 16*time.Second, "Wait duration in snapshot mode to collect initial metrics")
+	dryRun := flag.Bool("dry-run", false, "Discover and generate OTel config without starting collector container")
+	keepCollector := flag.Bool("keep-collector", false, "Keep managed OTel collector running after snapshot mode finishes")
+	flag.Parse()
 
-	workloads := workload.NormalizeContainers(containers)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
-	workloads = technology.ClassifyWorkloads(workloads)
+	runner := scheduler.NewRunner(scheduler.RunConfig{
+		Mode:               scheduler.DiscoveryMode(*modeFlag),
+		DiscoveryInterval:  *discoveryInterval,
+		CollectionInterval: *collectionInterval,
+		CollectionWait:     *collectWait,
+		DryRun:             *dryRun,
+		KeepCollector:      *keepCollector,
+	})
 
-	configs := resolver.ResolveCollectors(workloads)
-
-	fmt.Println("Discovered workloads:", len(workloads))
-	fmt.Println("Proposed receivers:", len(configs))
-
-	err := output.GenerateOTelConfig(configs)
-
-	if err != nil {
-		fmt.Println("Configuration error:", err)
-		return
-	}
-
-	fmt.Println("\n===== OPENTELEMETRY OUTPUT =====")
-
-	err = output.StartOTel("mini-monocle-full_data_net")
-
-	if err != nil {
-		fmt.Println("OpenTelemetry error:", err)
-		return
+	if _, err := runner.Run(ctx); err != nil {
+		fmt.Fprintln(os.Stderr, "Mini-Datadog error:", err)
+		os.Exit(1)
 	}
 }
