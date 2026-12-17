@@ -1,0 +1,13 @@
+{
+  "name": "mini-monocle-auth-service",
+  "version": "1.0.0",
+  "description": "Authentication microservice issuing and verifying test JWT tokens",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2"
+  }
+}

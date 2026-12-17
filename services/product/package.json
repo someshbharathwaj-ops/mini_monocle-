@@ -1,0 +1,13 @@
+{
+  "name": "mini-monocle-product-service",
+  "version": "1.0.0",
+  "description": "Product catalog microservice backed by MongoDB",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "mongodb": "^6.12.0"
+  }
+}
