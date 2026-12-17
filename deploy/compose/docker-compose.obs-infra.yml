@@ -1,0 +1,57 @@
+services:
+  order-service:
+    environment:
+      OBSERVABILITY_PROFILE: infra
+  payment-service:
+    environment:
+      OBSERVABILITY_PROFILE: infra
+  recommendation-service:
+    environment:
+      OBSERVABILITY_PROFILE: infra
+  inventory-service:
+    environment:
+      OBSERVABILITY_PROFILE: infra
+  auth-service:
+    environment:
+      OBSERVABILITY_PROFILE: infra
+  product-service:
+    environment:
+      OBSERVABILITY_PROFILE: infra
+  notification-service:
+    environment:
+      OBSERVABILITY_PROFILE: infra
+  analytics-service:
+    environment:
+      OBSERVABILITY_PROFILE: infra
+  background-worker:
+    environment:
+      OBSERVABILITY_PROFILE: infra
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ../observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    networks:
+      - app_net
+      - edge_net
+
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.66.0-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_ADDR: redis://redis:6379
+    networks:
+      - app_net
+      - data_net
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.16.0
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_NAME: postgresql://${POSTGRES_USER:-minimonocle}:${POSTGRES_PASSWORD:-testpass}@postgres:5432/${POSTGRES_DB:-minimonocle}?sslmode=disable
+    networks:
+      - app_net
+      - data_net

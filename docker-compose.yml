@@ -1,0 +1,399 @@
+name: mini-monocle-full
+
+networks:
+  edge_net:
+    driver: bridge
+  app_net:
+    driver: bridge
+  data_net:
+    driver: bridge
+    internal: true
+
+volumes:
+  pg_data:
+  mongo_data:
+  redis_data:
+  rabbitmq_data:
+  kafka_data:
+
+services:
+  # -------------------- Infrastructure Layer (Internal-only) --------------------
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-minimonocle}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-testpass}
+      POSTGRES_DB: ${POSTGRES_DB:-minimonocle}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks:
+      - data_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-minimonocle} -d ${POSTGRES_DB:-minimonocle}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mongodb:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - data_net
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    networks:
+      - data_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-guest}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - data_net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  kafka:
+    image: apache/kafka:3.8.1
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
+    volumes:
+      - kafka_data:/tmp/kraft-combined-logs
+    networks:
+      - data_net
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 6
+
+  # -------------------- Edge & Application Services --------------------
+  api-gateway:
+    build:
+      context: .
+      dockerfile: services/api_gateway/Dockerfile
+      args:
+        NGINX_CONF: services/api_gateway/nginx.conf
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    depends_on:
+      order-service:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      product-service:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+      recommendation-service:
+        condition: service_healthy
+    networks:
+      - edge_net
+      - app_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: services/auth/Dockerfile
+    restart: unless-stopped
+    environment:
+      AUTH_PORT: 8004
+      JWT_SECRET: ${JWT_SECRET:-test-only-minimonocle-jwt-secret}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-demo-pass-123}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-admin-pass-123}
+      OBSERVABILITY_PROFILE: ${OBSERVABILITY_PROFILE:-uninstrumented}
+    networks:
+      - app_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8004/health >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  product-service:
+    build:
+      context: .
+      dockerfile: services/product/Dockerfile
+    restart: unless-stopped
+    deploy:
+      replicas: 2
+    environment:
+      PRODUCT_PORT: 8005
+      MONGO_URI: mongodb://mongodb:27017
+      MONGO_DB: minimonocle
+      OBSERVABILITY_PROFILE: ${OBSERVABILITY_PROFILE:-uninstrumented}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - app_net
+      - data_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8005/health >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  inventory-service:
+    build:
+      context: .
+      dockerfile: services/inventory/Dockerfile
+    restart: unless-stopped
+    environment:
+      GRPC_PORT: 50051
+      HTTP_PORT: 8003
+      OBSERVABILITY_PROFILE: ${OBSERVABILITY_PROFILE:-uninstrumented}
+    networks:
+      - app_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8003/health >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.python
+      args:
+        INSTALL_OTEL: ${INSTALL_OTEL:-false}
+    command: ["python", "-m", "uvicorn", "services.payment:app", "--host", "0.0.0.0", "--port", "8001"]
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-minimonocle}:${POSTGRES_PASSWORD:-testpass}@postgres:5432/${POSTGRES_DB:-minimonocle}
+      EXTERNAL_FRAUD_URL: http://external-mock-api:8099
+      FRAUD_CHECK_THRESHOLD: ${FRAUD_CHECK_THRESHOLD:-1000}
+      OBSERVABILITY_PROFILE: ${OBSERVABILITY_PROFILE:-uninstrumented}
+      OTEL_ENABLED: ${OTEL_ENABLED:-false}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318/v1/traces}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - app_net
+      - data_net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  recommendation-service:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.python
+      args:
+        INSTALL_OTEL: ${INSTALL_OTEL:-false}
+    command: ["python", "-m", "uvicorn", "services.recommendation:app", "--host", "0.0.0.0", "--port", "8002"]
+    restart: unless-stopped
+    deploy:
+      replicas: 2
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      OBSERVABILITY_PROFILE: ${OBSERVABILITY_PROFILE:-uninstrumented}
+      OTEL_ENABLED: ${OTEL_ENABLED:-false}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318/v1/traces}
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - app_net
+      - data_net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=2)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  order-service:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.python
+      args:
+        INSTALL_OTEL: ${INSTALL_OTEL:-false}
+    command: ["python", "-m", "uvicorn", "services.order:app", "--host", "0.0.0.0", "--port", "8000"]
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      PAYMENT_SERVICE_URL: http://payment-service:8001
+      RECOMMENDATION_SERVICE_URL: http://recommendation-service:8002
+      AUTH_SERVICE_URL: http://auth-service:8004
+      PRODUCT_SERVICE_URL: http://product-service:8005
+      INVENTORY_GRPC_ADDR: inventory-service:50051
+      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-guest}:${RABBITMQ_DEFAULT_PASS:-guest}@rabbitmq:5672/
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      ORDER_REQUIRE_PRODUCT: "true"
+      ORDER_REQUIRE_INVENTORY: "true"
+      INVENTORY_MAX_RETRIES: ${INVENTORY_MAX_RETRIES:-2}
+      OBSERVABILITY_PROFILE: ${OBSERVABILITY_PROFILE:-uninstrumented}
+      OTEL_ENABLED: ${OTEL_ENABLED:-false}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318/v1/traces}
+    depends_on:
+      payment-service:
+        condition: service_healthy
+      recommendation-service:
+        condition: service_healthy
+      inventory-service:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      product-service:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - app_net
+      - data_net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.python
+      args:
+        INSTALL_OTEL: ${INSTALL_OTEL:-false}
+    command: ["python", "-m", "services.notification.worker"]
+    restart: unless-stopped
+    environment:
+      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-guest}:${RABBITMQ_DEFAULT_PASS:-guest}@rabbitmq:5672/
+      EXTERNAL_WEBHOOK_URL: http://external-mock-api:8099
+      ENABLE_NOTIFICATION_WEBHOOK: ${ENABLE_NOTIFICATION_WEBHOOK:-false}
+      NOTIFICATION_PORT: 8006
+      OBSERVABILITY_PROFILE: ${OBSERVABILITY_PROFILE:-uninstrumented}
+      OTEL_ENABLED: ${OTEL_ENABLED:-false}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - app_net
+      - data_net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8006/health', timeout=2)\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  analytics-service:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.python
+      args:
+        INSTALL_OTEL: ${INSTALL_OTEL:-false}
+    command: ["python", "-m", "services.analytics.consumer"]
+    restart: unless-stopped
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      ANALYTICS_PORT: 8007
+      OBSERVABILITY_PROFILE: ${OBSERVABILITY_PROFILE:-uninstrumented}
+      OTEL_ENABLED: ${OTEL_ENABLED:-false}
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - app_net
+      - data_net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8007/health', timeout=2)\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  background-worker:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.python
+      args:
+        INSTALL_OTEL: ${INSTALL_OTEL:-false}
+    command: ["python", "-m", "services.worker.scheduler"]
+    restart: unless-stopped
+    environment:
+      ORDER_SERVICE_URL: http://order-service:8000
+      PAYMENT_SERVICE_URL: http://payment-service:8001
+      RECOMMENDATION_SERVICE_URL: http://recommendation-service:8002
+      REDIS_URL: redis://redis:6379/0
+      EXTERNAL_AUDIT_URL: http://external-mock-api:8099
+      ENABLE_AUDIT_EXPORT: ${ENABLE_AUDIT_EXPORT:-false}
+      WORKER_INTERVAL_SECONDS: 15
+      WORKER_PORT: 8008
+      OBSERVABILITY_PROFILE: ${OBSERVABILITY_PROFILE:-uninstrumented}
+    depends_on:
+      order-service:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - app_net
+      - data_net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8008/health', timeout=2)\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  external-mock-api:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.python
+      args:
+        INSTALL_OTEL: ${INSTALL_OTEL:-false}
+    command: ["python", "-m", "uvicorn", "services.external_mock:app", "--host", "0.0.0.0", "--port", "8099"]
+    restart: unless-stopped
+    environment:
+      OBSERVABILITY_PROFILE: ${OBSERVABILITY_PROFILE:-uninstrumented}
+    networks:
+      - app_net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8099/health', timeout=2)\""]
+      interval: 15s
+      timeout: 5s
+      retries: 3

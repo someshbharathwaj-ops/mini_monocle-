@@ -1,0 +1,162 @@
+name: mini-monocle-minimal
+
+networks:
+  edge_net:
+    driver: bridge
+  app_net:
+    driver: bridge
+  data_net:
+    driver: bridge
+    internal: true
+
+volumes:
+  pg_minimal_data:
+  redis_minimal_data:
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-minimonocle}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-testpass}
+      POSTGRES_DB: ${POSTGRES_DB:-minimonocle}
+    volumes:
+      - pg_minimal_data:/var/lib/postgresql/data
+    networks:
+      - data_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-minimonocle} -d ${POSTGRES_DB:-minimonocle}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_minimal_data:/data
+    networks:
+      - data_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: services/api_gateway/Dockerfile
+      args:
+        NGINX_CONF: services/api_gateway/nginx.minimal.conf
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    depends_on:
+      order-service:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+      recommendation-service:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+    networks:
+      - edge_net
+      - app_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: services/auth/Dockerfile
+    restart: unless-stopped
+    environment:
+      AUTH_PORT: 8004
+      JWT_SECRET: ${JWT_SECRET:-test-only-minimonocle-jwt-secret}
+      OBSERVABILITY_PROFILE: ${OBSERVABILITY_PROFILE:-uninstrumented}
+    networks:
+      - app_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8004/health >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.python
+    command: ["python", "-m", "uvicorn", "services.payment:app", "--host", "0.0.0.0", "--port", "8001"]
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-minimonocle}:${POSTGRES_PASSWORD:-testpass}@postgres:5432/${POSTGRES_DB:-minimonocle}
+      OBSERVABILITY_PROFILE: ${OBSERVABILITY_PROFILE:-uninstrumented}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - app_net
+      - data_net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  recommendation-service:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.python
+    command: ["python", "-m", "uvicorn", "services.recommendation:app", "--host", "0.0.0.0", "--port", "8002"]
+    restart: unless-stopped
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      OBSERVABILITY_PROFILE: ${OBSERVABILITY_PROFILE:-uninstrumented}
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - app_net
+      - data_net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=2)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  order-service:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.python
+    command: ["python", "-m", "uvicorn", "services.order:app", "--host", "0.0.0.0", "--port", "8000"]
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      PAYMENT_SERVICE_URL: http://payment-service:8001
+      RECOMMENDATION_SERVICE_URL: http://recommendation-service:8002
+      AUTH_SERVICE_URL: http://auth-service:8004
+      ORDER_REQUIRE_PRODUCT: "false"
+      ORDER_REQUIRE_INVENTORY: "false"
+      INVENTORY_GRPC_ADDR: disabled://minimal
+      OBSERVABILITY_PROFILE: ${OBSERVABILITY_PROFILE:-uninstrumented}
+    depends_on:
+      payment-service:
+        condition: service_healthy
+      recommendation-service:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+    networks:
+      - app_net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5

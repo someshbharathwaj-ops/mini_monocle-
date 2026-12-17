@@ -1,0 +1,488 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nginx-k8s-conf
+  namespace: minimonocle-edge
+data:
+  nginx.conf: |
+    worker_processes auto;
+    events { worker_connections 1024; }
+    http {
+      limit_req_zone $binary_remote_addr zone=api_rate:10m rate=20r/s;
+      upstream order_backend { server order-service.minimonocle-apps.svc.cluster.local:8000; }
+      upstream payment_backend { server payment-service.minimonocle-apps.svc.cluster.local:8001; }
+      upstream recommendation_backend { server recommendation-service.minimonocle-apps.svc.cluster.local:8002; }
+      upstream auth_backend { server auth-service.minimonocle-apps.svc.cluster.local:8004; }
+      upstream product_backend { server product-service.minimonocle-apps.svc.cluster.local:8005; }
+      server {
+        listen 8080;
+        location = /health { return 200 '{"service":"api-gateway","status":"healthy"}'; }
+        location /api/orders { rewrite ^/api/orders/?(.*)$ /orders$1 break; proxy_pass http://order_backend; }
+        location = /api/order { proxy_pass http://order_backend/order; }
+        location /api/auth/ { rewrite ^/api/auth/(.*)$ /auth/$1 break; proxy_pass http://auth_backend; }
+        location /api/products { rewrite ^/api/products/?(.*)$ /products$1 break; proxy_pass http://product_backend; }
+        location /api/payments { rewrite ^/api/payments/?(.*)$ /payments$1 break; proxy_pass http://payment_backend; }
+        location /api/recommendations { rewrite ^/api/recommendations/?(.*)$ /recommendations$1 break; proxy_pass http://recommendation_backend; }
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: minimonocle-edge
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          ports:
+            - containerPort: 8080
+          volumeMounts:
+            - name: nginx-conf
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+          resources:
+            requests: { cpu: "50m", memory: "64Mi" }
+            limits: { cpu: "200m", memory: "128Mi" }
+      volumes:
+        - name: nginx-conf
+          configMap:
+            name: nginx-k8s-conf
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+  namespace: minimonocle-edge
+spec:
+  type: NodePort
+  selector:
+    app: api-gateway
+  ports:
+    - port: 8080
+      targetPort: 8080
+      nodePort: 30080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+  namespace: minimonocle-apps
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: auth-service
+  template:
+    metadata:
+      labels:
+        app: auth-service
+    spec:
+      containers:
+        - name: auth-service
+          image: mini-monocle-auth:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8004
+          envFrom:
+            - configMapRef: { name: minimonocle-config }
+            - secretRef: { name: minimonocle-test-secrets }
+          readinessProbe:
+            httpGet: { path: /health, port: 8004 }
+          livenessProbe:
+            httpGet: { path: /health, port: 8004 }
+          resources:
+            requests: { cpu: "50m", memory: "64Mi" }
+            limits: { cpu: "250m", memory: "192Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service
+  namespace: minimonocle-apps
+spec:
+  selector: { app: auth-service }
+  ports: [{ port: 8004, targetPort: 8004 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: product-service
+  namespace: minimonocle-apps
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: product-service
+  template:
+    metadata:
+      labels:
+        app: product-service
+    spec:
+      containers:
+        - name: product-service
+          image: mini-monocle-product:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8005
+          envFrom:
+            - configMapRef: { name: minimonocle-config }
+          readinessProbe:
+            httpGet: { path: /health, port: 8005 }
+          livenessProbe:
+            httpGet: { path: /health, port: 8005 }
+          resources:
+            requests: { cpu: "50m", memory: "96Mi" }
+            limits: { cpu: "250m", memory: "256Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: product-service
+  namespace: minimonocle-apps
+spec:
+  selector: { app: product-service }
+  ports: [{ port: 8005, targetPort: 8005 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory-service
+  namespace: minimonocle-apps
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: inventory-service
+  template:
+    metadata:
+      labels:
+        app: inventory-service
+    spec:
+      containers:
+        - name: inventory-service
+          image: mini-monocle-inventory:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 50051
+            - containerPort: 8003
+          envFrom:
+            - configMapRef: { name: minimonocle-config }
+          readinessProbe:
+            httpGet: { path: /health, port: 8003 }
+          livenessProbe:
+            httpGet: { path: /health, port: 8003 }
+          resources:
+            requests: { cpu: "50m", memory: "48Mi" }
+            limits: { cpu: "250m", memory: "128Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventory-service
+  namespace: minimonocle-apps
+spec:
+  selector: { app: inventory-service }
+  ports:
+    - name: grpc
+      port: 50051
+      targetPort: 50051
+    - name: http
+      port: 8003
+      targetPort: 8003
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-service
+  namespace: minimonocle-apps
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: payment-service
+  template:
+    metadata:
+      labels:
+        app: payment-service
+    spec:
+      containers:
+        - name: payment-service
+          image: mini-monocle-python:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "uvicorn", "services.payment:app", "--host", "0.0.0.0", "--port", "8001"]
+          ports:
+            - containerPort: 8001
+          envFrom:
+            - configMapRef: { name: minimonocle-config }
+            - secretRef: { name: minimonocle-test-secrets }
+          readinessProbe:
+            httpGet: { path: /health, port: 8001 }
+          livenessProbe:
+            httpGet: { path: /health, port: 8001 }
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "300m", memory: "256Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-service
+  namespace: minimonocle-apps
+spec:
+  selector: { app: payment-service }
+  ports: [{ port: 8001, targetPort: 8001 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: recommendation-service
+  namespace: minimonocle-apps
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: recommendation-service
+  template:
+    metadata:
+      labels:
+        app: recommendation-service
+    spec:
+      containers:
+        - name: recommendation-service
+          image: mini-monocle-python:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "uvicorn", "services.recommendation:app", "--host", "0.0.0.0", "--port", "8002"]
+          ports:
+            - containerPort: 8002
+          envFrom:
+            - configMapRef: { name: minimonocle-config }
+          readinessProbe:
+            httpGet: { path: /health, port: 8002 }
+          livenessProbe:
+            httpGet: { path: /health, port: 8002 }
+          resources:
+            requests: { cpu: "50m", memory: "96Mi" }
+            limits: { cpu: "250m", memory: "256Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: recommendation-service
+  namespace: minimonocle-apps
+spec:
+  selector: { app: recommendation-service }
+  ports: [{ port: 8002, targetPort: 8002 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-service
+  namespace: minimonocle-apps
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: order-service
+  template:
+    metadata:
+      labels:
+        app: order-service
+    spec:
+      containers:
+        - name: order-service
+          image: mini-monocle-python:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "uvicorn", "services.order:app", "--host", "0.0.0.0", "--port", "8000"]
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef: { name: minimonocle-config }
+            - secretRef: { name: minimonocle-test-secrets }
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "400m", memory: "320Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: order-service
+  namespace: minimonocle-apps
+spec:
+  selector: { app: order-service }
+  ports: [{ port: 8000, targetPort: 8000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+  namespace: minimonocle-apps
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notification-service
+  template:
+    metadata:
+      labels:
+        app: notification-service
+    spec:
+      containers:
+        - name: notification-service
+          image: mini-monocle-python:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "services.notification.worker"]
+          ports:
+            - containerPort: 8006
+          envFrom:
+            - configMapRef: { name: minimonocle-config }
+            - secretRef: { name: minimonocle-test-secrets }
+          readinessProbe:
+            httpGet: { path: /health, port: 8006 }
+          livenessProbe:
+            httpGet: { path: /health, port: 8006 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-service
+  namespace: minimonocle-apps
+spec:
+  selector: { app: notification-service }
+  ports: [{ port: 8006, targetPort: 8006 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: analytics-service
+  namespace: minimonocle-apps
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: analytics-service
+  template:
+    metadata:
+      labels:
+        app: analytics-service
+    spec:
+      containers:
+        - name: analytics-service
+          image: mini-monocle-python:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "services.analytics.consumer"]
+          ports:
+            - containerPort: 8007
+          envFrom:
+            - configMapRef: { name: minimonocle-config }
+          readinessProbe:
+            httpGet: { path: /health, port: 8007 }
+          livenessProbe:
+            httpGet: { path: /health, port: 8007 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: analytics-service
+  namespace: minimonocle-apps
+spec:
+  selector: { app: analytics-service }
+  ports: [{ port: 8007, targetPort: 8007 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: background-worker
+  namespace: minimonocle-apps
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: background-worker
+  template:
+    metadata:
+      labels:
+        app: background-worker
+    spec:
+      containers:
+        - name: background-worker
+          image: mini-monocle-python:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "services.worker.scheduler"]
+          ports:
+            - containerPort: 8008
+          envFrom:
+            - configMapRef: { name: minimonocle-config }
+          env:
+            - name: ORDER_SERVICE_URL
+              value: "http://order-service.minimonocle-apps.svc.cluster.local:8000"
+          readinessProbe:
+            httpGet: { path: /health, port: 8008 }
+          livenessProbe:
+            httpGet: { path: /health, port: 8008 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: background-worker
+  namespace: minimonocle-apps
+spec:
+  selector: { app: background-worker }
+  ports: [{ port: 8008, targetPort: 8008 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: external-mock-api
+  namespace: minimonocle-apps
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: external-mock-api
+  template:
+    metadata:
+      labels:
+        app: external-mock-api
+    spec:
+      containers:
+        - name: external-mock-api
+          image: mini-monocle-python:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "uvicorn", "services.external_mock:app", "--host", "0.0.0.0", "--port", "8099"]
+          ports:
+            - containerPort: 8099
+          readinessProbe:
+            httpGet: { path: /health, port: 8099 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: external-mock-api
+  namespace: minimonocle-apps
+spec:
+  selector: { app: external-mock-api }
+  ports: [{ port: 8099, targetPort: 8099 }]
