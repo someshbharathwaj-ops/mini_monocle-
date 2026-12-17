@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sofyengine — Telemetry Topology Explorer</title>
+  <script src="https://unpkg.com/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111c33;
+      --panel-2: #172542;
+      --border: #253659;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --grey: #64748b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      background: var(--panel-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .toolbar {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+    input[type="text"], select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 12px;
+    }
+    button.btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button.btn:hover { border-color: var(--accent); }
+    label.toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .main-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 390px;
+      min-height: 0;
+    }
+    .canvas-wrap {
+      position: relative;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    #cy {
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at center, #13203b 0%, #0b1220 100%);
+    }
+    .legend {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      background: rgba(17, 28, 51, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 11px;
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .line-solid { width: 20px; height: 3px; background: var(--green); }
+    .line-dashed { width: 20px; border-top: 2px dashed var(--amber); }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    aside {
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      padding: 14px;
+      overflow-y: auto;
+      font-size: 12px;
+    }
+    .card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .card h3 {
+      margin: 0 0 8px 0;
+      font-size: 13px;
+      color: var(--accent);
+    }
+    .kv {
+      display: grid;
+      grid-template-columns: 120px 1fr;
+      gap: 4px 8px;
+      margin-bottom: 4px;
+      word-break: break-word;
+    }
+    .k { color: var(--muted); }
+    .pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .pill-green { background: rgba(34, 197, 94, 0.16); color: #4ade80; }
+    .pill-amber { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+    .pill-grey { background: rgba(100, 116, 139, 0.25); color: #cbd5e1; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 5px 4px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .report-pane {
+      display: none;
+      padding: 18px 24px;
+      overflow-y: auto;
+      height: 100%;
+      background: var(--bg);
+    }
+    .report-pane.active { display: block; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 14px;
+    }
+    ul { margin: 4px 0 8px 18px; padding: 0; }
+    li { margin-bottom: 3px; }
+    .stat-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .stat-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      min-width: 150px;
+    }
+    .stat-val { font-size: 20px; font-weight: 700; color: #fff; }
+    .stat-lbl { font-size: 11px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>Sofyengine — Telemetry Infrastructure Explorer</span>
+      <span class="badge" id="active-mode-badge">Mode A: Telemetry-Only</span>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="mode_a">Mode A: Telemetry-Only</button>
+      <button class="tab-btn" data-tab="mode_b">Mode B: Combined Discovery</button>
+      <button class="tab-btn" data-tab="coverage">9-Layer Coverage &amp; Gaps</button>
+      <button class="tab-btn" data-tab="ground_truth">Mode C: Ground-Truth Eval</button>
+    </div>
+  </header>
+
+  <div class="toolbar" id="graph-toolbar">
+    <input type="text" id="search-box" placeholder="Search node, tech, service, metric..." style="width: 230px;" />
+    <select id="filter-tech">
+      <option value="">All Technologies</option>
+    </select>
+    <select id="filter-evidence">
+      <option value="">All Evidence Types</option>
+      <option value="telemetry_direct">Telemetry Direct (Solid Green)</option>
+      <option value="inferred_telemetry">Inferred (Dashed Amber)</option>
+      <option value="discovery_only">Discovery Metadata Only (Dashed Amber)</option>
+    </select>
+    <select id="layout-select">
+      <option value="cose">Force Layout (cose)</option>
+      <option value="breadthfirst">Hierarchy (breadthfirst)</option>
+      <option value="concentric">Concentric</option>
+    </select>
+    <label class="toggle"><input type="checkbox" id="toggle-internal" checked /> Show Internal Entities</label>
+    <label class="toggle"><input type="checkbox" id="toggle-unknown" checked /> Show Unknown Clients</label>
+    <label class="toggle"><input type="checkbox" id="toggle-infra-meta" checked /> Show Host/Project/Network</label>
+    <button class="btn" id="btn-fit">Fit View</button>
+    <button class="btn" id="btn-reload">Reload Inputs</button>
+  </div>
+
+  <div class="main-grid" id="graph-view">
+    <div class="canvas-wrap">
+      <div id="cy"></div>
+      <div class="legend">
+        <div class="legend-item"><span class="line-solid"></span> Direct Telemetry Evidence</div>
+        <div class="legend-item"><span class="line-dashed"></span> Inferred / Discovery-Only</div>
+        <div class="legend-item"><span class="dot" style="background:#38bdf8;"></span> Datastore</div>
+        <div class="legend-item"><span class="dot" style="background:#a855f7;"></span> Broker</div>
+        <div class="legend-item"><span class="dot" style="background:#10b981;"></span> Service / App</div>
+        <div class="legend-item"><span class="dot" style="background:#64748b;"></span> Unknown / Incomplete</div>
+      </div>
+    </div>
+
+    <aside id="inspector">
+      <div class="card">
+        <h3>Graph Summary</h3>
+        <div id="summary-stats">Loading telemetry bundle...</div>
+      </div>
+      <div class="card" id="selection-card">
+        <h3>Inspector</h3>
+        <p style="color: var(--muted); margin: 0;">Select any node or edge to inspect evidence provenance, missing info, properties, and metrics.</p>
+      </div>
+    </aside>
+  </div>
+
+  <div class="report-pane" id="coverage-view"></div>
+  <div class="report-pane" id="ground-truth-view"></div>
+
+  <script>
+    let bundle = null;
+    let currentTab = "mode_a";
+    let cy = null;
+
+    const TECH_COLORS = {
+      postgresql: "#3b82f6",
+      mongodb: "#10b981",
+      redis: "#ef4444",
+      rabbitmq: "#f97316",
+      kafka: "#a855f7",
+      python: "#eab308",
+      nodejs: "#22c55e",
+      go: "#06b6d4",
+      nginx: "#14b8a6",
+      "docker-host": "#475569",
+      "docker-network": "#6366f1",
+      deployment: "#64748b",
+      unknown: "#64748b"
+    };
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function pillForClass(cls) {
+      if (cls === "telemetry_direct") return '<span class="pill pill-green">telemetry_direct</span>';
+      if (cls === "inferred_telemetry" || cls === "discovery_only") return `<span class="pill pill-amber">${escapeHtml(cls)}</span>`;
+      return `<span class="pill pill-grey">${escapeHtml(cls || "unknown")}</span>`;
+    }
+
+    function getActiveGraph() {
+      if (!bundle) return null;
+      return currentTab === "mode_b" ? (bundle.mode_b || bundle.mode_a) : bundle.mode_a;
+    }
+
+    function populateTechFilter(graph) {
+      const sel = document.getElementById("filter-tech");
+      const current = sel.value;
+      const techs = [...new Set((graph.nodes || []).map(n => n.technology).filter(Boolean))].sort();
+      sel.innerHTML = '<option value="">All Technologies</option>' + techs.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+      if (techs.includes(current)) sel.value = current;
+    }
+
+    function renderGraph() {
+      const graph = getActiveGraph();
+      if (!graph) return;
+      populateTechFilter(graph);
+
+      const q = document.getElementById("search-box").value.trim().toLowerCase();
+      const techFilter = document.getElementById("filter-tech").value;
+      const evFilter = document.getElementById("filter-evidence").value;
+      const showInternal = document.getElementById("toggle-internal").checked;
+      const showUnknown = document.getElementById("toggle-unknown").checked;
+      const showInfraMeta = document.getElementById("toggle-infra-meta").checked;
+
+      const visibleNodes = (graph.nodes || []).filter(n => {
+        if (!showInternal && n.internal) return false;
+        if (!showUnknown && n.category === "unknown_client") return false;
+        if (!showInfraMeta && ["host", "project", "network"].includes(n.category)) return false;
+        if (techFilter && n.technology !== techFilter) return false;
+        if (evFilter && n.evidence_classification !== evFilter) return false;
+        if (q) {
+          const hay = JSON.stringify([n.label, n.category, n.technology, n.properties, Object.keys(n.metrics || {})]).toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const nodeIds = new Set(visibleNodes.map(n => n.id));
+      const visibleEdges = (graph.edges || []).filter(e => {
+        if (!nodeIds.has(e.source) || !nodeIds.has(e.target)) return false;
+        if (evFilter && e.evidence_classification !== evFilter) return false;
+        return true;
+      });
+
+      const elements = [
+        ...visibleNodes.map(n => {
+          const color = n.incomplete || n.category === "unknown_client"
+            ? "#64748b"
+            : (TECH_COLORS[n.technology] || "#38bdf8");
+          return {
+            data: {
+              id: n.id,
+              label: n.label,
+              color,
+              borderColor: n.evidence_source === "workload_discovery" ? "#f59e0b" : "#cbd5e1",
+              raw: n
+            }
+          };
+        }),
+        ...visibleEdges.map(e => ({
+          data: {
+            id: e.id,
+            source: e.source,
+            target: e.target,
+            label: e.relation,
+            lineColor: e.evidence_classification === "telemetry_direct" ? "#22c55e" : "#f59e0b",
+            lineStyle: e.evidence_classification === "telemetry_direct" ? "solid" : "dashed",
+            raw: e
+          }
+        }))
+      ];
+
+      document.getElementById("summary-stats").innerHTML = `
+        <div class="kv"><span class="k">Visible Nodes</span><span>${visibleNodes.length} / ${graph.nodes.length}</span></div>
+        <div class="kv"><span class="k">Visible Edges</span><span>${visibleEdges.length} / ${graph.edges.length}</span></div>
+        <div class="kv"><span class="k">Mode</span><span>${escapeHtml(graph.mode)}</span></div>
+      `;
+
+      const layoutName = document.getElementById("layout-select").value;
+      if (cy) cy.destroy();
+      cy = cytoscape({
+        container: document.getElementById("cy"),
+        elements,
+        style: [
+          {
+            selector: "node",
+            style: {
+              "background-color": "data(color)",
+              "border-color": "data(borderColor)",
+              "border-width": 2,
+              "label": "data(label)",
+              "color": "#f8fafc",
+              "font-size": "10px",
+              "text-valign": "bottom",
+              "text-margin-y": 4,
+              "width": 26,
+              "height": 26
+            }
+          },
+          {
+            selector: "edge",
+            style: {
+              "width": 2,
+              "line-color": "data(lineColor)",
+              "target-arrow-color": "data(lineColor)",
+              "target-arrow-shape": "triangle",
+              "curve-style": "bezier",
+              "line-style": "data(lineStyle)",
+              "label": "data(label)",
+              "font-size": "8px",
+              "color": "#94a3b8",
+              "text-rotation": "autorotate"
+            }
+          },
+          {
+            selector: ":selected",
+            style: {
+              "border-width": 4,
+              "border-color": "#38bdf8",
+              "line-color": "#38bdf8",
+              "target-arrow-color": "#38bdf8"
+            }
+          }
+        ],
+        layout: { name: layoutName, animate: false, padding: 30 }
+      });
+
+      cy.on("tap", "node", evt => showNodeDetails(evt.target.data("raw")));
+      cy.on("tap", "edge", evt => showEdgeDetails(evt.target.data("raw")));
+    }
+
+    function showNodeDetails(n) {
+      const ev = n.evidence || {};
+      const metrics = Object.values(n.metrics || {});
+      const propRows = Object.entries(n.properties || {})
+        .filter(([, v]) => v !== null && v !== undefined && v !== "")
+        .map(([k, v]) => `<div class="kv"><span class="k">${escapeHtml(k)}</span><span>${escapeHtml(typeof v === "object" ? JSON.stringify(v) : v)}</span></div>`)
+        .join("");
+
+      const metricRows = metrics.slice(0, 40).map(m => `
+        <tr>
+          <td>${escapeHtml(m.name)}</td>
+          <td><strong>${escapeHtml(m.value)}</strong> ${escapeHtml(m.unit)}</td>
+          <td>${escapeHtml(m.metric_type)}</td>
+          <td>${escapeHtml(m.timestamp || "")}</td>
+        </tr>
+      `).join("");
+
+      document.getElementById("selection-card").innerHTML = `
+        <h3>Node: ${escapeHtml(n.label)}</h3>
+        <div class="kv"><span class="k">Category</span><span>${escapeHtml(n.category)}</span></div>
+        <div class="kv"><span class="k">Technology</span><span>${escapeHtml(n.technology)}</span></div>
+        <div class="kv"><span class="k">Classification</span><span>${pillForClass(n.evidence_classification)}</span></div>
+        <div class="kv"><span class="k">Source</span><span>${escapeHtml(n.evidence_source)}</span></div>
+        <div class="kv"><span class="k">Attribute/Metric</span><span>${escapeHtml(ev.source_attribute_or_metric)}</span></div>
+        <div class="kv"><span class="k">Record Refs</span><span>${escapeHtml((ev.record_refs || []).join(", "))}</span></div>
+        <div class="kv"><span class="k">Observed Window</span><span>${escapeHtml(ev.first_observed_at || "-")} → ${escapeHtml(ev.last_observed_at || "-")}</span></div>
+        <div class="kv"><span class="k">Rationale</span><span>${escapeHtml(ev.rationale)}</span></div>
+        <div class="kv"><span class="k">Missing Info</span><span>${escapeHtml((ev.missing_information || []).join(", ") || "None")}</span></div>
+        ${propRows ? `<hr style="border-color:var(--border)"/>${propRows}` : ""}
+        ${metrics.length ? `
+          <hr style="border-color:var(--border)"/>
+          <div style="margin-bottom:6px;font-weight:600;">Metrics (${metrics.length})</div>
+          <table><thead><tr><th>Name</th><th>Value</th><th>Type</th><th>Timestamp</th></tr></thead><tbody>${metricRows}</tbody></table>
+        ` : ""}
+      `;
+    }
+
+    function showEdgeDetails(e) {
+      const ev = e.evidence || {};
+      document.getElementById("selection-card").innerHTML = `
+        <h3>Edge: ${escapeHtml(e.relation)}</h3>
+        <div class="kv"><span class="k">Source</span><span>${escapeHtml(e.source)}</span></div>
+        <div class="kv"><span class="k">Target</span><span>${escapeHtml(e.target)}</span></div>
+        <div class="kv"><span class="k">Category</span><span>${escapeHtml(e.edge_category)}</span></div>
+        <div class="kv"><span class="k">Classification</span><span>${pillForClass(e.evidence_classification)}</span></div>
+        <div class="kv"><span class="k">Evidence Source</span><span>${escapeHtml(e.evidence_source)}</span></div>
+        <div class="kv"><span class="k">Attribute/Metric</span><span>${escapeHtml(ev.source_attribute_or_metric)}</span></div>
+        <div class="kv"><span class="k">Record Refs</span><span>${escapeHtml((ev.record_refs || []).join(", "))}</span></div>
+        <div class="kv"><span class="k">Observed Window</span><span>${escapeHtml(ev.first_observed_at || "-")} → ${escapeHtml(ev.last_observed_at || "-")}</span></div>
+        <div class="kv"><span class="k">Rationale</span><span>${escapeHtml(ev.rationale)}</span></div>
+        <div class="kv"><span class="k">Missing Info</span><span>${escapeHtml((ev.missing_information || []).join(", ") || "None")}</span></div>
+      `;
+    }
+
+    function renderCoverageView() {
+      const cov = bundle.nine_layer_coverage;
+      const missing = bundle.missing_evidence_report;
+      const cmp = bundle.mode_a_vs_mode_b;
+
+      const layersHtml = (cov.layers || []).map(l => `
+        <div class="card">
+          <h3>${l.layer_number}. ${escapeHtml(l.layer)}</h3>
+          <div><strong>Reconstructed:</strong><ul>${(l.reconstructed || []).map(x => `<li>${escapeHtml(x)}</li>`).join("") || "<li><em>None</em></li>"}</ul></div>
+          <div><strong>Partially Reconstructed:</strong><ul>${(l.partially_reconstructed || []).map(x => `<li>${escapeHtml(x)}</li>`).join("") || "<li><em>None</em></li>"}</ul></div>
+          <div><strong>Unavailable:</strong><ul>${(l.unavailable || []).map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ul></div>
+          <div class="kv"><span class="k">Sources</span><span>${escapeHtml((l.supporting_sources || []).join(", "))}</span></div>
+          <div class="kv"><span class="k">Additional Needed</span><span>${escapeHtml((l.additional_evidence_required || []).join("; "))}</span></div>
+        </div>
+      `).join("");
+
+      const gapsHtml = (missing.gaps || []).map(g => `
+        <div class="card">
+          <h3>${escapeHtml(g.gap_id)}: ${escapeHtml(g.missing_capability)}</h3>
+          <p style="margin:4px 0;">${escapeHtml(g.why_missing_in_telemetry_only)}</p>
+          <strong>Collection Mechanisms Required:</strong>
+          <ul>${g.recommended_mechanisms.map(m => `<li>${escapeHtml(m)}</li>`).join("")}</ul>
+        </div>
+      `).join("");
+
+      const cmpHtml = cmp ? `
+        <div class="card">
+          <h3>Mode A vs Mode B Comparison</h3>
+          <div class="kv"><span class="k">Mode A</span><span>${cmp.mode_a_counts.nodes} nodes, ${cmp.mode_a_counts.edges} edges, ${cmp.mode_a_counts.logical_services} logical services</span></div>
+          <div class="kv"><span class="k">Mode B</span><span>${cmp.mode_b_counts.nodes} nodes, ${cmp.mode_b_counts.edges} edges, ${cmp.mode_b_counts.logical_services} logical services</span></div>
+          <div class="kv"><span class="k">Gained Services</span><span>${escapeHtml((cmp.gained_in_mode_b.logical_services || []).join(", "))}</span></div>
+          <div class="kv"><span class="k">Gained Networks</span><span>${escapeHtml((cmp.gained_in_mode_b.networks || []).join(", "))}</span></div>
+        </div>
+      ` : "";
+
+      document.getElementById("coverage-view").innerHTML = `
+        <div class="card">
+          <h3>Research Finding</h3>
+          <p style="margin:0;line-height:1.5;">${escapeHtml(missing.research_answer)}</p>
+        </div>
+        ${cmpHtml}
+        <h2>Nine-Layer Coverage Analysis</h2>
+        <div class="grid-2">${layersHtml}</div>
+        <h2>Missing Evidence &amp; Required Collection Mechanisms</h2>
+        <div class="grid-2">${gapsHtml}</div>
+      `;
+    }
+
+    function renderGroundTruthView() {
+      const gt = bundle.ground_truth_comparison;
+      if (!gt) {
+        document.getElementById("ground-truth-view").innerHTML = "<div class='card'>Ground-truth validation directory unavailable.</div>";
+        return;
+      }
+      const ea = gt.mode_a_telemetry_only;
+      const eb = gt.mode_b_combined_discovery_and_telemetry;
+
+      function block(title, data) {
+        return `
+          <div class="card">
+            <h3>${escapeHtml(title)}</h3>
+            <div class="stat-row">
+              <div class="stat-box"><div class="stat-val">${data.entities.matched_count}/${data.entities.expected_count}</div><div class="stat-lbl">Entity Recall (${data.entities.recall})</div></div>
+              <div class="stat-box"><div class="stat-val">${data.entities.precision ?? "N/A"}</div><div class="stat-lbl">Entity Precision</div></div>
+              <div class="stat-box"><div class="stat-val">${data.relationships.matched_count}/${data.relationships.expected_count}</div><div class="stat-lbl">Dependency Recall (${data.relationships.recall})</div></div>
+            </div>
+            <div class="kv"><span class="k">Matched Entities</span><span>${escapeHtml(data.entities.matched.join(", "))}</span></div>
+            <div class="kv"><span class="k">Missing Entities</span><span>${escapeHtml(data.entities.missing.join(", ") || "None")}</span></div>
+            <div class="kv"><span class="k">Missing Edges</span><span>${data.relationships.missing.length} edge(s) missing:<ul>${data.relationships.missing.map(e => `<li>${escapeHtml(e)}</li>`).join("")}</ul></span></div>
+          </div>
+        `;
+      }
+
+      document.getElementById("ground-truth-view").innerHTML = `
+        <div class="card">
+          <h3>Mode C — Post-Hoc Ground-Truth Evaluation</h3>
+          <div class="kv"><span class="k">Validation Dir</span><span>${escapeHtml(gt.validation_source)}</span></div>
+          <strong>Limitations:</strong>
+          <ul>${gt.limitations.map(l => `<li>${escapeHtml(l)}</li>`).join("")}</ul>
+          <strong>Missing Dependency Properties:</strong>
+          <ul>${gt.missing_dependency_properties.map(p => `<li>${escapeHtml(p)}</li>`).join("")}</ul>
+        </div>
+        <div class="grid-2">
+          ${block("Mode A (Telemetry-Only) vs Ground Truth", ea)}
+          ${block("Mode B (Combined Discovery + Telemetry) vs Ground Truth", eb)}
+        </div>
+      `;
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+
+      const isGraph = tab === "mode_a" || tab === "mode_b";
+      document.getElementById("graph-toolbar").style.display = isGraph ? "flex" : "none";
+      document.getElementById("graph-view").style.display = isGraph ? "grid" : "none";
+      document.getElementById("coverage-view").classList.toggle("active", tab === "coverage");
+      document.getElementById("ground-truth-view").classList.toggle("active", tab === "ground_truth");
+
+      const badges = {
+        mode_a: "Mode A: Telemetry-Only",
+        mode_b: "Mode B: Combined Discovery + Telemetry",
+        coverage: "9-Layer Coverage & Missing Evidence",
+        ground_truth: "Mode C: Ground-Truth Comparison"
+      };
+      document.getElementById("active-mode-badge").textContent = badges[tab];
+      if (isGraph) renderGraph();
+    }
+
+    async function loadBundle() {
+      const res = await fetch("/api/bundle");
+      bundle = await res.json();
+      renderCoverageView();
+      renderGroundTruthView();
+      renderGraph();
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+    ["search-box", "filter-tech", "filter-evidence", "layout-select", "toggle-internal", "toggle-unknown", "toggle-infra-meta"]
+      .forEach(id => document.getElementById(id).addEventListener("input", renderGraph));
+    document.getElementById("btn-fit").addEventListener("click", () => cy && cy.fit());
+    document.getElementById("btn-reload").addEventListener("click", async () => {
+      await fetch("/api/reload", { method: "POST" });
+      await loadBundle();
+    });
+
+    loadBundle();
+  </script>
+</body>
+</html>

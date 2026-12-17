@@ -1,0 +1,56 @@
+{
+  "research_answer": "Mini-Datadog's current telemetry (5 infrastructure OTel receivers enriched with container/host resource attributes) accurately reconstructs the data, storage, and messaging tier\u2014including hosts, deployment projects, logical datastore/broker services, internal databases, tables, indexes, MongoDB collections, RabbitMQ vhosts/queues, Kafka topics/partitions/consumer groups, and operational health signals\u2014and detects nonzero client activity. However, telemetry alone cannot see uninstrumented application microservices or attribute database/broker traffic to caller services. Combining Docker workload discovery (Mode B) recovers all application services, replicas, runtimes, and network memberships, while reconstructing true runtime service-to-service dependency edges requires eBPF/OBI socket correlation, distributed traces, or application/proxy logs.",
+  "mode_a_unknown_client_nodes": 4,
+  "mode_b_present": true,
+  "ground_truth_present": true,
+  "gaps": [
+    {
+      "gap_id": "GAP-01",
+      "missing_capability": "Service-to-service synchronous communication graph (HTTP/REST, gRPC)",
+      "why_missing_in_telemetry_only": "Phase 01 collects infrastructure datastore/broker metrics only; application containers emit no OTel spans or metrics in Profile 1.",
+      "recommended_mechanisms": [
+        "OBI / eBPF (kernel socket connect/accept + HTTP/2/gRPC parsing with zero app code changes)",
+        "OpenTelemetry traces (for instrumented profiles) or Nginx/Envoy access logs"
+      ]
+    },
+    {
+      "gap_id": "GAP-02",
+      "missing_capability": "Database & cache client attribution (resolving unknown_client nodes)",
+      "why_missing_in_telemetry_only": "postgresqlreceiver, mongodbreceiver, and redisreceiver report aggregate connection/operation counts without peer container IP/PID mapping.",
+      "recommended_mechanisms": [
+        "OBI / eBPF TCP socket-to-container-PID correlation",
+        "OpenTelemetry DB client spans (service.name + db.system + server.address)",
+        "Runtime metadata inspection (procfs /proc/<pid>/net/tcp + ss/conntrack)"
+      ]
+    },
+    {
+      "gap_id": "GAP-03",
+      "missing_capability": "Async message producer & consumer container attribution",
+      "why_missing_in_telemetry_only": "kafkametricsreceiver identifies group='minimonocle-analytics' and topic='orders.analytics', and rabbitmqreceiver identifies queues, without identifying which running container produces or consumes.",
+      "recommended_mechanisms": [
+        "OBI / eBPF AMQP & Kafka wire-protocol socket correlation",
+        "OpenTelemetry messaging trace propagation",
+        "Application structured logs"
+      ]
+    },
+    {
+      "gap_id": "GAP-04",
+      "missing_capability": "Container-level compute & network resource metrics across all workloads",
+      "why_missing_in_telemetry_only": "Only Redis and MongoDB emit internal memory/network metrics; Python/Node.js/Go services lack container CPU/memory/net IO telemetry.",
+      "recommended_mechanisms": [
+        "Container metrics (dockerstatsreceiver / cAdvisor)",
+        "Host metrics (hostmetricsreceiver)"
+      ]
+    },
+    {
+      "gap_id": "GAP-05",
+      "missing_capability": "Resilience policies, rate limiting, and dormant/conditional dependencies",
+      "why_missing_in_telemetry_only": "Infrastructure metrics cannot observe client-side timeouts, retries, circuit breakers, fallbacks, or uninvoked dormant third-party endpoints.",
+      "recommended_mechanisms": [
+        "Application logs (circuit breaker trips, 429/503 responses, fallback paths)",
+        "Configuration analysis (Nginx conf, Compose env vars, code/AST policy extraction)",
+        "Workload-driven OTel tracing / eBPF observation"
+      ]
+    }
+  ]
+}

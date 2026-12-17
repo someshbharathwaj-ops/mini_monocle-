@@ -1,0 +1,240 @@
+{
+  "evaluated_technologies": [
+    "deployment",
+    "docker-host",
+    "docker-network",
+    "kafka",
+    "mongodb",
+    "postgresql",
+    "rabbitmq",
+    "redis"
+  ],
+  "mode_a_edge_count": 49,
+  "layers": [
+    {
+      "layer_number": 1,
+      "layer": "Application and service layer",
+      "reconstructed": [
+        "Infrastructure service identities observed in telemetry: ['kafka', 'mongodb', 'postgres', 'rabbitmq', 'redis']"
+      ],
+      "partially_reconstructed": [
+        "Kafka consumer group name(s) observed (['consumer-group:minimonocle-analytics']) without backing application container/process identity",
+        "Combined Mode B adds 11 application/gateway logical services & replicas via Docker inspection: ['analytics-service', 'api-gateway', 'auth-service', 'background-worker', 'external-mock-api', 'inventory-service', 'notification-service', 'order-service', 'payment-service', 'product-service', 'recommendation-service']"
+      ],
+      "unavailable": [
+        "Application microservice runtime telemetry (HTTP routes, gRPC methods, request rates, latency distributions, error codes)",
+        "Which specific application container/service acts as client to PostgreSQL, MongoDB, Redis, RabbitMQ, and Kafka"
+      ],
+      "supporting_sources": [
+        "resource.service.name",
+        "resource.service.instance.id",
+        "datapoint.group"
+      ],
+      "additional_evidence_required": [
+        "OpenTelemetry traces (HTTP/gRPC spans & DB client spans)",
+        "Application structured logs with trace/request IDs",
+        "OBI / eBPF HTTP & gRPC socket-level instrumentation"
+      ]
+    },
+    {
+      "layer_number": 2,
+      "layer": "Communication and network layer",
+      "reconstructed": [
+        "Collector-reachable networks observed: ['mini-monocle-full_data_net']",
+        "Scraped target endpoints observed: ['mini-monocle-full-kafka-1:9092', 'mini-monocle-full-mongodb-1:27017', 'mini-monocle-full-postgres-1:5432', 'mini-monocle-full-rabbitmq-1:15672', 'mini-monocle-full-redis-1:6379']",
+        "MongoDB network bytes & request counts observed (mongodb.network.io.*, mongodb.network.request.count)",
+        "Redis network input/output bytes observed (redis.net.input, redis.net.output)"
+      ],
+      "partially_reconstructed": [
+        "Combined Mode B adds full container network attachments (['mini-monocle-full_app_net', 'mini-monocle-full_data_net', 'mini-monocle-full_edge_net']) and exposed internal/published ports",
+        "Inferred active client presence on 4 datastores/brokers without peer IP/port attribution"
+      ],
+      "unavailable": [
+        "Source-to-destination network flows (which service IP:port talks to which target IP:port)",
+        "Protocol classification on application links (REST vs gRPC vs TCP DB wire vs AMQP vs Kafka)",
+        "DNS resolution paths and reverse-proxy upstream routing topology"
+      ],
+      "supporting_sources": [
+        "resource.network.name",
+        "resource.server.address",
+        "resource.server.port",
+        "redis.net.*",
+        "mongodb.network.*"
+      ],
+      "additional_evidence_required": [
+        "OBI / eBPF TCP connect/accept/sendmsg socket correlation",
+        "OpenTelemetry distributed traces with net.peer.name / server.address",
+        "Reverse proxy access logs & configuration analysis (Nginx config)"
+      ]
+    },
+    {
+      "layer_number": 3,
+      "layer": "Messaging and eventing layer",
+      "reconstructed": [
+        "RabbitMQ virtual hosts and queues: ['queue:notifications.dlq', 'queue:order.notifications']",
+        "Kafka topics (['topic:orders.analytics']), partitions (['partition:0']), and consumer groups (['consumer-group:minimonocle-analytics'])",
+        "Consumer counts, message backlog/current, consumer group lag & offset metrics"
+      ],
+      "partially_reconstructed": [
+        "Consumer group -> topic consumption edge observed via kafkametricsreceiver, but producer & consumer application identities remain unknown"
+      ],
+      "unavailable": [
+        "RabbitMQ exchanges, routing keys, and dead-letter exchange bindings",
+        "Which application services produce events to RabbitMQ/Kafka vs consume them"
+      ],
+      "supporting_sources": [
+        "rabbitmqreceiver",
+        "kafkametricsreceiver"
+      ],
+      "additional_evidence_required": [
+        "OpenTelemetry messaging spans (messaging.system, messaging.destination.name, messaging.operation)",
+        "Broker configuration inspection / RabbitMQ definitions API",
+        "Application logs or eBPF AMQP/Kafka wire parsing"
+      ]
+    },
+    {
+      "layer_number": 4,
+      "layer": "Data and storage layer",
+      "reconstructed": [
+        "Databases observed: ['db:admin', 'db:config', 'db:local', 'db:minimonocle', 'redis-db:0']",
+        "PostgreSQL tables (['table:payments', 'table:public.payments']) and indexes (['index:payments_idempotency_key_key', 'index:payments_pkey'])",
+        "MongoDB collections (['collection:products', 'collection:system.sessions', 'collection:system.version']), storage/data/index sizes, cache hit/miss & document operation counts",
+        "Redis version, logical DB keyspaces, key counts, TTLs, hits/misses, evictions, and memory usage"
+      ],
+      "partially_reconstructed": [
+        "Active backend/connection counts prove live database reads/writes occur without identifying caller services"
+      ],
+      "unavailable": [
+        "Per-caller SQL/Mongo/Redis query attribution and query latency distributions",
+        "Persistent volume mount paths and storage saturation on host disk"
+      ],
+      "supporting_sources": [
+        "postgresqlreceiver",
+        "mongodbreceiver",
+        "redisreceiver"
+      ],
+      "additional_evidence_required": [
+        "OpenTelemetry DB client spans (db.statement / db.system)",
+        "PostgreSQL pg_stat_activity / MongoDB currentOp / Redis CLIENT LIST or eBPF wire capture",
+        "Docker container inspect mounts / volume metrics"
+      ]
+    },
+    {
+      "layer_number": 5,
+      "layer": "Compute and runtime layer",
+      "reconstructed": [
+        "Host identity observed: ['Host 8ffdd95e-a79']",
+        "Container IDs, names, and images for monitored infrastructure containers (5 instances)",
+        "Redis CPU time and memory RSS/peak/allocator telemetry; MongoDB memory usage"
+      ],
+      "partially_reconstructed": [
+        "Combined Mode B adds container IDs, images, commands, and runtimes (python, nodejs, go, nginx) for unmonitored application containers"
+      ],
+      "unavailable": [
+        "Container-level CPU, memory, disk I/O, and network RX/TX across all services (including Python/Node/Go apps)",
+        "Host-level OS process trees, PIDs, and native vs containerized process boundaries"
+      ],
+      "supporting_sources": [
+        "resource.host.id",
+        "resource.container.*",
+        "redis.cpu.time",
+        "redis.memory.*"
+      ],
+      "additional_evidence_required": [
+        "Container metrics (cAdvisor / dockerstatsreceiver)",
+        "Host metrics (hostmetricsreceiver) & /proc process discovery",
+        "Language runtime metrics (Python/Node.js/Go runtime instrumentation)"
+      ]
+    },
+    {
+      "layer_number": 6,
+      "layer": "Orchestration and deployment layer",
+      "reconstructed": [
+        "Deployment project / namespace observed: ['mini-monocle-full']"
+      ],
+      "partially_reconstructed": [
+        "Combined Mode B adds Compose service grouping, replica counts (e.g., 2 replicas), and container health states"
+      ],
+      "unavailable": [
+        "Container restart policies, resource limits/quotas, and Compose/Kubernetes manifest relationships",
+        "Deployment-level rollout history and Kubernetes pods/services/NetworkPolicies (if deployed on K8s)"
+      ],
+      "supporting_sources": [
+        "resource.deployment.project",
+        "resource.service.namespace"
+      ],
+      "additional_evidence_required": [
+        "Docker Compose / Kubernetes runtime metadata & labels",
+        "Kubernetes API / kube-state-metrics (Mode C)"
+      ]
+    },
+    {
+      "layer_number": 7,
+      "layer": "Security and identity layer",
+      "reconstructed": [],
+      "partially_reconstructed": [
+        "Implicit observation that RabbitMQ management API & PostgreSQL auth succeeded for collector (credentials redacted via env references)"
+      ],
+      "unavailable": [
+        "Auth service JWT issuance/verification flows and service-to-service identity propagation",
+        "TLS certificate status, network isolation enforcement (internal vs public), and rejected auth attempts"
+      ],
+      "supporting_sources": [
+        "sofyengine.collector.rx"
+      ],
+      "additional_evidence_required": [
+        "Configuration analysis (Nginx, Docker internal networks, TLS flags)",
+        "Application auth logs and HTTP authorization span attributes"
+      ]
+    },
+    {
+      "layer_number": 8,
+      "layer": "Observability and control layer",
+      "reconstructed": [
+        "OpenTelemetry Collector receiver scopes active: ['github.com/open-telemetry/opentelemetry-collector-contrib/receiver/kafkametricsreceiver', 'github.com/open-telemetry/opentelemetry-collector-contrib/receiver/mongodbreceiver', 'github.com/open-telemetry/opentelemetry-collector-contrib/receiver/postgresqlreceiver', 'github.com/open-telemetry/opentelemetry-collector-contrib/receiver/rabbitmqreceiver', 'github.com/open-telemetry/opentelemetry-collector-contrib/receiver/redisreceiver']",
+        "Structured OTLP JSON export timestamps, units, and resource enrichment attributes"
+      ],
+      "partially_reconstructed": [
+        "Collector self-identity and target scraping endpoints observed indirectly via resource attributes"
+      ],
+      "unavailable": [
+        "Collector internal drop/scrape error metrics and end-to-end trace sampling coverage",
+        "Application log streams and custom /metrics endpoints"
+      ],
+      "supporting_sources": [
+        "scopeMetrics[].scope",
+        "resource.sofyengine.*"
+      ],
+      "additional_evidence_required": [
+        "OTel Collector internal telemetry endpoint (:8888)",
+        "Application log collection (filelogreceiver / Docker logs)"
+      ]
+    },
+    {
+      "layer_number": 9,
+      "layer": "Reliability and traffic management layer",
+      "reconstructed": [
+        "Dead-letter queue existence detected via RabbitMQ queue name (notifications.dlq)",
+        "Redis rejected connections & evicted/expired keys; MongoDB cursor timeouts; PostgreSQL rollbacks & dead-tuple vacuums; Kafka consumer lag & ISR counts"
+      ],
+      "partially_reconstructed": [
+        "Queue backlog and DB rollbacks indicate reliability state without linking to upstream caller retries or circuit breakers"
+      ],
+      "unavailable": [
+        "HTTP 429 rate-limiting events, circuit breaker state transitions, retry amplification, and fallback activations",
+        "Request timeouts, SLA latency percentiles (p95/p99), and end-to-end error propagation paths"
+      ],
+      "supporting_sources": [
+        "rabbitmq.queue.name",
+        "redis.connections.rejected",
+        "postgresql.rollbacks",
+        "kafka.consumer_group.lag"
+      ],
+      "additional_evidence_required": [
+        "OpenTelemetry distributed traces (retries, error spans, latency histograms)",
+        "Nginx / API Gateway access logs (429/503 status codes) & application logs",
+        "Configuration analysis of timeout/retry/circuit-breaker policies"
+      ]
+    }
+  ]
+}

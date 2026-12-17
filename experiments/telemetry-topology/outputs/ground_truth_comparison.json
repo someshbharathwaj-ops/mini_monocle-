@@ -1,0 +1,151 @@
+{
+  "mode": "mode_c_ground_truth_comparison",
+  "validation_source": "mini-monocle/validation",
+  "limitations": [
+    "validation/dependency_graph.json defines declared/configured architecture and workload-expected edges rather than packet-level ground-truth trace captures.",
+    "Runtime-only attributes (e.g., live call latency percentiles and per-request payload paths) are not included in static validation JSON."
+  ],
+  "expected_protocol_edges_total": 25,
+  "mode_a_telemetry_only": {
+    "entities": {
+      "expected_count": 16,
+      "discovered_logical_count": 5,
+      "matched_count": 5,
+      "matched": [
+        "kafka",
+        "mongodb",
+        "postgres",
+        "rabbitmq",
+        "redis"
+      ],
+      "missing": [
+        "analytics-service",
+        "api-gateway",
+        "auth-service",
+        "background-worker",
+        "external-mock-api",
+        "inventory-service",
+        "notification-service",
+        "order-service",
+        "payment-service",
+        "product-service",
+        "recommendation-service"
+      ],
+      "extra": [],
+      "precision": 1.0,
+      "recall": 0.3125,
+      "technology_mismatches": []
+    },
+    "relationships": {
+      "expected_count": 26,
+      "discovered_inter_entity_count": 0,
+      "matched_count": 0,
+      "matched": [],
+      "missing": [
+        "analytics-service -> kafka",
+        "api-gateway -> auth-service",
+        "api-gateway -> order-service",
+        "api-gateway -> payment-service",
+        "api-gateway -> product-service",
+        "api-gateway -> recommendation-service",
+        "background-worker -> external-mock-api",
+        "background-worker -> order-service",
+        "background-worker -> payment-service",
+        "background-worker -> recommendation-service",
+        "background-worker -> redis",
+        "notification-service -> external-mock-api",
+        "notification-service -> rabbitmq",
+        "order-service -> analytics-service",
+        "order-service -> auth-service",
+        "order-service -> inventory-service",
+        "order-service -> kafka",
+        "order-service -> notification-service",
+        "order-service -> payment-service",
+        "order-service -> product-service",
+        "order-service -> rabbitmq",
+        "order-service -> recommendation-service",
+        "payment-service -> external-mock-api",
+        "payment-service -> postgres",
+        "product-service -> mongodb",
+        "recommendation-service -> redis"
+      ],
+      "incorrect": [],
+      "precision": null,
+      "recall": 0.0
+    }
+  },
+  "mode_b_combined_discovery_and_telemetry": {
+    "entities": {
+      "expected_count": 16,
+      "discovered_logical_count": 16,
+      "matched_count": 16,
+      "matched": [
+        "analytics-service",
+        "api-gateway",
+        "auth-service",
+        "background-worker",
+        "external-mock-api",
+        "inventory-service",
+        "kafka",
+        "mongodb",
+        "notification-service",
+        "order-service",
+        "payment-service",
+        "postgres",
+        "product-service",
+        "rabbitmq",
+        "recommendation-service",
+        "redis"
+      ],
+      "missing": [],
+      "extra": [],
+      "precision": 1.0,
+      "recall": 1.0,
+      "technology_mismatches": []
+    },
+    "relationships": {
+      "expected_count": 26,
+      "discovered_inter_entity_count": 0,
+      "matched_count": 0,
+      "matched": [],
+      "missing": [
+        "analytics-service -> kafka",
+        "api-gateway -> auth-service",
+        "api-gateway -> order-service",
+        "api-gateway -> payment-service",
+        "api-gateway -> product-service",
+        "api-gateway -> recommendation-service",
+        "background-worker -> external-mock-api",
+        "background-worker -> order-service",
+        "background-worker -> payment-service",
+        "background-worker -> recommendation-service",
+        "background-worker -> redis",
+        "notification-service -> external-mock-api",
+        "notification-service -> rabbitmq",
+        "order-service -> analytics-service",
+        "order-service -> auth-service",
+        "order-service -> inventory-service",
+        "order-service -> kafka",
+        "order-service -> notification-service",
+        "order-service -> payment-service",
+        "order-service -> product-service",
+        "order-service -> rabbitmq",
+        "order-service -> recommendation-service",
+        "payment-service -> external-mock-api",
+        "payment-service -> postgres",
+        "product-service -> mongodb",
+        "recommendation-service -> redis"
+      ],
+      "incorrect": [],
+      "precision": null,
+      "recall": 0.0
+    }
+  },
+  "missing_dependency_properties": [
+    "dependency_criticality (critical=true/false)",
+    "request_timeout_ms & retry_policies",
+    "fallback_existence & circuit_breaker_thresholds",
+    "edge_protocol (HTTP/REST, gRPC, PostgreSQL/TCP, MongoDB/TCP, RESP, AMQP, Kafka)",
+    "workload_usage_percentage & dormant_edge_activation_conditions"
+  ]
+}

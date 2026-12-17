@@ -1,0 +1,194 @@
+{
+  "mode_a_counts": {
+    "nodes": 41,
+    "edges": 49,
+    "logical_services": 5,
+    "networks": 1
+  },
+  "mode_b_counts": {
+    "nodes": 90,
+    "edges": 132,
+    "logical_services": 16,
+    "networks": 3
+  },
+  "gained_in_mode_b": {
+    "logical_services": [
+      "analytics-service",
+      "api-gateway",
+      "auth-service",
+      "background-worker",
+      "external-mock-api",
+      "inventory-service",
+      "notification-service",
+      "order-service",
+      "payment-service",
+      "product-service",
+      "recommendation-service"
+    ],
+    "networks": [
+      "mini-monocle-full_app_net",
+      "mini-monocle-full_edge_net"
+    ],
+    "new_nodes_count": 49,
+    "new_edges_count": 83,
+    "new_nodes_sample": [
+      {
+        "id": "endpoint:172.18.0.2:8080",
+        "label": "172.18.0.2:8080",
+        "category": "endpoint",
+        "technology": "nginx"
+      },
+      {
+        "id": "endpoint:172.19.0.10:8005",
+        "label": "172.19.0.10:8005",
+        "category": "endpoint",
+        "technology": "nodejs"
+      },
+      {
+        "id": "endpoint:172.19.0.11:8005",
+        "label": "172.19.0.11:8005",
+        "category": "endpoint",
+        "technology": "nodejs"
+      },
+      {
+        "id": "endpoint:172.19.0.14:8000",
+        "label": "172.19.0.14:8000",
+        "category": "endpoint",
+        "technology": "python"
+      },
+      {
+        "id": "endpoint:172.19.0.2:9092",
+        "label": "172.19.0.2:9092",
+        "category": "endpoint",
+        "technology": "kafka"
+      },
+      {
+        "id": "endpoint:172.19.0.3:15671",
+        "label": "172.19.0.3:15671",
+        "category": "endpoint",
+        "technology": "rabbitmq"
+      },
+      {
+        "id": "endpoint:172.19.0.3:15672",
+        "label": "172.19.0.3:15672",
+        "category": "endpoint",
+        "technology": "rabbitmq"
+      },
+      {
+        "id": "endpoint:172.19.0.3:15691",
+        "label": "172.19.0.3:15691",
+        "category": "endpoint",
+        "technology": "rabbitmq"
+      },
+      {
+        "id": "endpoint:172.19.0.3:15692",
+        "label": "172.19.0.3:15692",
+        "category": "endpoint",
+        "technology": "rabbitmq"
+      },
+      {
+        "id": "endpoint:172.19.0.3:25672",
+        "label": "172.19.0.3:25672",
+        "category": "endpoint",
+        "technology": "rabbitmq"
+      },
+      {
+        "id": "endpoint:172.19.0.3:4369",
+        "label": "172.19.0.3:4369",
+        "category": "endpoint",
+        "technology": "rabbitmq"
+      },
+      {
+        "id": "endpoint:172.19.0.3:5671",
+        "label": "172.19.0.3:5671",
+        "category": "endpoint",
+        "technology": "rabbitmq"
+      },
+      {
+        "id": "endpoint:172.19.0.3:5672",
+        "label": "172.19.0.3:5672",
+        "category": "endpoint",
+        "technology": "rabbitmq"
+      },
+      {
+        "id": "endpoint:172.19.0.4:6379",
+        "label": "172.19.0.4:6379",
+        "category": "endpoint",
+        "technology": "redis"
+      },
+      {
+        "id": "endpoint:172.19.0.5:27017",
+        "label": "172.19.0.5:27017",
+        "category": "endpoint",
+        "technology": "mongodb"
+      },
+      {
+        "id": "endpoint:172.19.0.6:5432",
+        "label": "172.19.0.6:5432",
+        "category": "endpoint",
+        "technology": "postgresql"
+      },
+      {
+        "id": "endpoint:172.20.0.12:8000",
+        "label": "172.20.0.12:8000",
+        "category": "endpoint",
+        "technology": "python"
+      },
+      {
+        "id": "endpoint:172.20.0.14:8080",
+        "label": "172.20.0.14:8080",
+        "category": "endpoint",
+        "technology": "nginx"
+      },
+      {
+        "id": "endpoint:172.20.0.3:50051",
+        "label": "172.20.0.3:50051",
+        "category": "endpoint",
+        "technology": "go"
+      },
+      {
+        "id": "endpoint:172.20.0.3:8003",
+        "label": "172.20.0.3:8003",
+        "category": "endpoint",
+        "technology": "go"
+      },
+      {
+        "id": "endpoint:172.20.0.4:8004",
+        "label": "172.20.0.4:8004",
+        "category": "endpoint",
+        "technology": "nodejs"
+      },
+      {
+        "id": "endpoint:172.20.0.8:8005",
+        "label": "172.20.0.8:8005",
+        "category": "endpoint",
+        "technology": "nodejs"
+      },
+      {
+        "id": "endpoint:172.20.0.9:8005",
+        "label": "172.20.0.9:8005",
+        "category": "endpoint",
+        "technology": "nodejs"
+      },
+      {
+        "id": "network:mini-monocle-full_app_net",
+        "label": "mini-monocle-full_app_net",
+        "category": "network",
+        "technology": "docker-network"
+      },
+      {
+        "id": "network:mini-monocle-full_edge_net",
+        "label": "mini-monocle-full_edge_net",
+        "category": "network",
+        "technology": "docker-network"
+      }
+    ]
+  },
+  "still_missing_in_both_modes": [
+    "Synchronous service-to-service HTTP/REST and gRPC call edges",
+    "Attribution of database/cache/broker clients to specific application services",
+    "Async message producer-to-broker-to-consumer end-to-end lineage",
+    "Dormant external third-party API invocations",
+    "Declared resilience parameters (timeouts, retries, circuit breakers, fallbacks)"
+  ]
+}
