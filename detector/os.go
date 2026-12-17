@@ -1,7 +1,6 @@
 package detector
 
 import (
-	"fmt"
 	"os"
 	"runtime"
 )
@@ -21,11 +20,11 @@ func DetectOS() OSinfo {
 	info.ARCH = runtime.GOARCH
 	info.LogicalCPUS = runtime.NumCPU()
 	info.PID = os.Getpid()
-	Working_Directory, err := os.Getwd()
+	workingDirectory, err := os.Getwd()
 	if err != nil {
 		info.WorkingDirectory = "error"
 	} else {
-		info.WorkingDirectory = Working_Directory
+		info.WorkingDirectory = workingDirectory
 	}
 	hostname, err := os.Hostname()
 	if err != nil {
@@ -34,19 +33,4 @@ func DetectOS() OSinfo {
 		info.Hostname = hostname
 	}
 	return info
-}
-
-func printer(info OSinfo) {
-
-	fmt.Println("OS       :", info.OS)
-	fmt.Println("ARCH     :", info.ARCH)
-	fmt.Println("LOGIC    :", info.LogicalCPUS)
-	fmt.Println("PID      :", info.PID)
-	fmt.Println("HOSTNAME :", info.Hostname)
-	fmt.Println("WORKDIR :", info.WorkingDirectory)
-
-}
-
-func main() {
-	printer(DetectOS())
 }
